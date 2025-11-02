@@ -1,0 +1,52 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Poppins:wght@300;400;500;600;700&display=swap');
+
+:root {
+  /* Variables CSS para paleta de colores */
+  --color-bg-main: #0F172A;
+  --color-primary: #3B82F6;
+  --color-secondary: #06B6D4;
+  --color-accent-correct: #10B981;
+  --color-accent-error: #EF4444;
+  --color-text-main: #F8FAFC;
+  --color-text-secondary: #94A3B8;
+}
+
+/* Modo claro (futuro) */
+.light {
+  --color-bg-main: #F8FAFC;
+  --color-primary: #3B82F6;
+  --color-secondary: #06B6D4;
+  --color-accent-correct: #10B981;
+  --color-accent-error: #EF4444;
+  --color-text-main: #0F172A;
+  --color-text-secondary: #475569;
+}
+
+body {
+  @apply bg-bg-main text-text-main font-sans;
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+}
+
+/* Scrollbar personalizado */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  @apply bg-bg-main;
+}
+
+::-webkit-scrollbar-thumb {
+  @apply bg-secondary rounded-full;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-primary;
+}
+
