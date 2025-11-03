@@ -7,7 +7,7 @@
 
 import { motion } from 'framer-motion';
 import { CheckCircle, XCircle, AlertCircle, Star } from 'lucide-react';
-import { EvaluationResult } from '../../types/evaluation.types';
+import type { EvaluationResult } from '../../types/evaluation.types';
 import Card from '../ui/Card';
 
 interface FeedbackCardProps {
@@ -66,17 +66,22 @@ export default function FeedbackCard({
             <div className="flex items-center gap-2 mb-1">
               <h3 className="text-lg font-semibold text-text-main">Puntuación</h3>
               <div className="flex items-center gap-1">
-                {[...Array(5)].map((_, i) => (
-                  <Star
-                    key={i}
-                    size={20}
-                    className={
-                      i < score
-                        ? 'text-yellow-400 fill-yellow-400'
-                        : 'text-text-secondary'
-                    }
-                  />
-                ))}
+                {[...Array(5)].map((_, i) => {
+                  const starIndex = i + 1; // 1-based index
+                  const isFilled = starIndex <= score;
+                  
+                  return (
+                    <Star
+                      key={i}
+                      size={20}
+                      className={
+                        isFilled
+                          ? 'text-yellow-400 fill-yellow-400'
+                          : 'text-text-secondary'
+                      }
+                    />
+                  );
+                })}
               </div>
               <span className="text-2xl font-bold text-text-main ml-2">{score}/5</span>
             </div>

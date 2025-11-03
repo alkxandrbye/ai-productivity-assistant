@@ -9,7 +9,8 @@
  */
 
 import { syncHistory } from '../utils/api';
-import { SyncHistoryRequest, SavedEvaluation } from '../types/evaluation.types';
+import type { SavedEvaluation } from '../types/evaluation.types';
+import type { SyncHistoryRequest } from '../types/api.types';
 import { getAllEvaluations } from '../utils/storage';
 
 /**
@@ -39,9 +40,8 @@ export async function syncUserHistory(userId: string): Promise<void> {
 
 /**
  * Descarga el historial desde el servidor
- * @param userId ID del usuario
  */
-export async function downloadUserHistory(userId: string): Promise<SavedEvaluation[]> {
+export async function downloadUserHistory(_userId: string): Promise<SavedEvaluation[]> {
   // Implementar cuando haya backend
   throw new Error('Funcionalidad no implementada. Requiere backend.');
 }

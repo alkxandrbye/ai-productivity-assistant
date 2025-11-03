@@ -12,7 +12,7 @@ import { useHistory } from '../hooks/useHistory';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
 import Modal from '../components/ui/Modal';
-import { SavedEvaluation } from '../types/evaluation.types';
+import type { SavedEvaluation } from '../types/evaluation.types';
 
 export default function History() {
   const { evaluations, history, clear, getStats } = useHistory();

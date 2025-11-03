@@ -5,8 +5,8 @@
  * Fecha: 2025-11-02
  */
 
-import { SavedEvaluation, EvaluationResult } from '../types/evaluation.types';
-import { UserHistory } from '../types/user.types';
+import type { SavedEvaluation, EvaluationResult } from '../types/evaluation.types';
+import type { UserHistory } from '../types/user.types';
 
 const STORAGE_KEYS = {
   HISTORY: 'tutor-entrevistas-history',
@@ -95,7 +95,7 @@ export function clearHistory(): void {
 function calculateAverageScore(evaluations: SavedEvaluation[]): number {
   if (evaluations.length === 0) return 0;
   
-  const sum = evaluations.reduce((acc, eval) => acc + eval.score, 0);
+  const sum = evaluations.reduce((acc, evaluation) => acc + evaluation.score, 0);
   return Number((sum / evaluations.length).toFixed(2));
 }
 

@@ -8,6 +8,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import { Brain, Home, Play, History, Info } from 'lucide-react';
 import { motion } from 'framer-motion';
+import ThemeToggle from '../ui/ThemeToggle';
 
 export default function Navbar() {
   const location = useLocation();
@@ -59,6 +60,7 @@ export default function Navbar() {
                 </Link>
               );
             })}
+            <ThemeToggle />
           </div>
 
           {/* Mobile Menu Button (simplificado) */}
@@ -80,6 +82,7 @@ export default function Navbar() {
                 </Link>
               );
             })}
+            <ThemeToggle />
           </div>
         </div>
       </div>

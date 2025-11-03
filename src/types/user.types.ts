@@ -5,7 +5,7 @@
  * Fecha: 2025-11-02
  */
 
-import { SavedEvaluation } from './evaluation.types';
+import type { SavedEvaluation } from './evaluation.types';
 
 /**
  * Historial completo del usuario

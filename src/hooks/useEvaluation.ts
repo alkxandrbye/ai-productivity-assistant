@@ -7,12 +7,14 @@
 
 import { useState } from 'react';
 import { evaluateResponse, preloadModel } from '../ia/evaluateResponse';
-import { EvaluationResult } from '../types/evaluation.types';
-import { Question } from '../types/question.types';
+import type { EvaluationResult } from '../types/evaluation.types';
+import type { Question } from '../types/question.types';
 import { saveEvaluation } from '../utils/storage';
 
 export function useEvaluation() {
   const [isEvaluating, setIsEvaluating] = useState(false);
+  const [isLoadingModel, setIsLoadingModel] = useState(false);
+  const [modelLoaded, setModelLoaded] = useState(false);
   const [evaluation, setEvaluation] = useState<EvaluationResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -20,10 +22,17 @@ export function useEvaluation() {
    * Pre-carga el modelo de IA cuando el componente se monta
    */
   const preload = async () => {
+    if (modelLoaded || isLoadingModel) return; // Evitar múltiples cargas
+    
+    setIsLoadingModel(true);
     try {
-      await preloadModel();
+      const success = await preloadModel();
+      setModelLoaded(success);
     } catch (err) {
       console.warn('Error pre-cargando modelo:', err);
+      setModelLoaded(false);
+    } finally {
+      setIsLoadingModel(false);
     }
   };
 
@@ -71,6 +80,8 @@ export function useEvaluation() {
     preload,
     reset,
     isEvaluating,
+    isLoadingModel,
+    modelLoaded,
     evaluation,
     error,
   };

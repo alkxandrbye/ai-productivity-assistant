@@ -7,19 +7,22 @@
 
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Sparkles, CheckCircle } from 'lucide-react';
-import { getRandomQuestion } from '../data/questionsData';
-import { Question } from '../types/question.types';
+import { CheckCircle, Filter } from 'lucide-react';
+import { getRandomQuestion, getQuestionsByCategory, getAllCategories } from '../data/questionsData';
+import type { Question } from '../types/question.types';
 import { useEvaluation } from '../hooks/useEvaluation';
 import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
+import QuestionCard from '../components/ui/QuestionCard';
 import Loader from '../components/ui/Loader';
 import FeedbackCard from '../components/feedback/FeedbackCard';
 
 export default function Practice() {
   const [currentQuestion, setCurrentQuestion] = useState<Question | null>(null);
   const [userAnswer, setUserAnswer] = useState('');
-  const { evaluate, preload, reset, isEvaluating, evaluation, error } = useEvaluation();
+  const [selectedCategory, setSelectedCategory] = useState<string>('todas');
+  const categories = ['todas', ...getAllCategories()];
+  const { evaluate, preload, reset, isEvaluating, isLoadingModel, modelLoaded, evaluation, error } = useEvaluation();
 
   useEffect(() => {
     // Pre-cargar modelo de IA
@@ -29,7 +32,21 @@ export default function Practice() {
   }, []);
 
   const loadNewQuestion = () => {
-    const question = getRandomQuestion();
+    let question: Question;
+    
+    if (selectedCategory === 'todas') {
+      question = getRandomQuestion();
+    } else {
+      const categoryQuestions = getQuestionsByCategory(selectedCategory);
+      if (categoryQuestions.length === 0) {
+        // Si no hay preguntas en la categoría, usar todas
+        question = getRandomQuestion();
+      } else {
+        const randomIndex = Math.floor(Math.random() * categoryQuestions.length);
+        question = categoryQuestions[randomIndex];
+      }
+    }
+    
     setCurrentQuestion(question);
     setUserAnswer('');
     reset();
@@ -56,27 +73,52 @@ export default function Practice() {
   return (
     <div className="min-h-screen pt-16 pb-12">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Question Card */}
-        <Card animated className="mb-6">
-          <div className="flex items-start gap-4 mb-4">
-            <div className="p-2 bg-primary/20 rounded-lg">
-              <Sparkles className="text-primary" size={24} />
+        {/* Category Selector */}
+        <Card className="mb-6">
+          <div className="flex items-center gap-4 flex-wrap">
+            <div className="flex items-center gap-2">
+              <Filter className="text-text-secondary" size={20} />
+              <span className="text-text-secondary font-medium">Categoría:</span>
             </div>
-            <div className="flex-1">
-              <div className="flex items-center gap-2 mb-2">
-                <span className="px-3 py-1 bg-secondary/20 text-secondary text-sm rounded-full">
-                  {currentQuestion.category}
-                </span>
-                <span className="px-3 py-1 bg-slate-700 text-text-secondary text-sm rounded-full">
-                  Dificultad: {currentQuestion.difficulty}/5
-                </span>
-              </div>
-              <h2 className="text-2xl font-bold text-text-main">
-                {currentQuestion.text}
-              </h2>
-            </div>
+            <select
+              value={selectedCategory}
+              onChange={(e) => {
+                setSelectedCategory(e.target.value);
+                // Cargar nueva pregunta cuando cambia la categoría
+                setTimeout(() => {
+                  const category = e.target.value;
+                  let question: Question;
+                  
+                  if (category === 'todas') {
+                    question = getRandomQuestion();
+                  } else {
+                    const categoryQuestions = getQuestionsByCategory(category);
+                    if (categoryQuestions.length === 0) {
+                      question = getRandomQuestion();
+                    } else {
+                      const randomIndex = Math.floor(Math.random() * categoryQuestions.length);
+                      question = categoryQuestions[randomIndex];
+                    }
+                  }
+                  
+                  setCurrentQuestion(question);
+                  setUserAnswer('');
+                  reset();
+                }, 0);
+              }}
+              className="px-4 py-2 bg-slate-900 border border-slate-700 rounded-lg text-text-main focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
+            >
+              {categories.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat === 'todas' ? 'Todas las categorías' : cat}
+                </option>
+              ))}
+            </select>
           </div>
         </Card>
+
+        {/* Question Card */}
+        <QuestionCard question={currentQuestion} className="mb-6" />
 
         {/* Answer Input */}
         <Card animated className="mb-6">
@@ -121,9 +163,44 @@ export default function Practice() {
             </Button>
           </div>
 
+          {isLoadingModel && (
+            <div className="mt-4 p-4 bg-secondary/20 border border-secondary rounded-xl">
+              <Loader text="Cargando modelo de IA (puede tardar 10-30 segundos la primera vez)..." />
+              <p className="text-xs text-text-secondary mt-2 text-center">
+                Descargando ~67MB desde Hugging Face CDN
+              </p>
+            </div>
+          )}
+
           {isEvaluating && (
             <div className="mt-4">
-              <Loader text="Analizando tu respuesta con IA..." />
+              <Loader text={modelLoaded ? "Analizando tu respuesta con IA..." : "Preparando modelo de IA..."} />
+            </div>
+          )}
+
+          {modelLoaded && (
+            <div className="mt-4 p-3 bg-accent-correct/20 border border-accent-correct rounded-lg text-accent-correct text-sm">
+              <p className="font-medium mb-1">✅ Modelo de IA cargado</p>
+              <p className="text-xs">La evaluación usará inteligencia artificial para análisis avanzado de tu respuesta.</p>
+            </div>
+          )}
+
+          {!modelLoaded && !isLoadingModel && (
+            <div className="mt-4 p-3 bg-yellow-500/20 border border-yellow-500 rounded-lg text-yellow-500">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex-1">
+                  <p className="font-medium mb-1 text-sm">⚠️ Modelo de IA no disponible</p>
+                  <p className="text-xs">La evaluación funcionará con método básico (análisis de palabras clave).</p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => preload()}
+                  disabled={isLoadingModel}
+                >
+                  Reintentar
+                </Button>
+              </div>
             </div>
           )}
         </Card>

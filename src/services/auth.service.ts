@@ -9,7 +9,7 @@
  */
 
 import { login, register } from '../utils/api';
-import { AuthRequest, AuthResponse } from '../types/api.types';
+import type { AuthRequest, AuthResponse } from '../types/api.types';
 
 /**
  * Inicia sesión de usuario

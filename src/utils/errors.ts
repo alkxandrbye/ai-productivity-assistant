@@ -9,13 +9,14 @@
  * Clase de error personalizada para la aplicación
  */
 export class AppError extends Error {
-  constructor(
-    message: string,
-    public code: string,
-    public statusCode: number = 500
-  ) {
+  code: string;
+  statusCode: number;
+
+  constructor(message: string, code: string, statusCode: number = 500) {
     super(message);
     this.name = 'AppError';
+    this.code = code;
+    this.statusCode = statusCode;
   }
 }
 

@@ -8,11 +8,10 @@
 import { useState, useEffect } from 'react';
 import {
   getHistory,
-  getAllEvaluations,
   clearHistory,
-  UserHistory,
 } from '../utils/storage';
-import { SavedEvaluation } from '../types/evaluation.types';
+import type { UserHistory } from '../types/user.types';
+import type { SavedEvaluation } from '../types/evaluation.types';
 
 export function useHistory() {
   const [history, setHistory] = useState<UserHistory>(getHistory());
@@ -50,10 +49,12 @@ export function useHistory() {
     const avgByCategory: Record<string, number> = {};
 
     categories.forEach((category) => {
-      const catEvals = getEvaluationsByCategory(category);
-      const avg =
-        catEvals.reduce((sum, e) => sum + e.score, 0) / catEvals.length;
-      avgByCategory[category] = Number(avg.toFixed(2));
+      if (category) {
+        const catEvals = getEvaluationsByCategory(category);
+        const avg =
+          catEvals.reduce((sum, e) => sum + e.score, 0) / catEvals.length;
+        avgByCategory[category] = Number(avg.toFixed(2));
+      }
     });
 
     return {

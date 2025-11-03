@@ -8,7 +8,7 @@
  * Este módulo está preparado para cuando se integre un backend.
  */
 
-import { ApiResponse, SyncHistoryRequest, SyncHistoryResponse, AuthRequest, AuthResponse } from '../types/api.types';
+import type { ApiResponse, SyncHistoryRequest, SyncHistoryResponse, AuthRequest, AuthResponse } from '../types/api.types';
 
 // URL base del API (configurable mediante .env)
 const API_BASE_URL = import.meta.env.VITE_API_URL || '';

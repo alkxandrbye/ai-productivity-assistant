@@ -4,8 +4,9 @@
 
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Poppins:wght@300;400;500;600;700&display=swap');
 
-:root {
-  /* Variables CSS para paleta de colores */
+:root,
+.dark {
+  /* Variables CSS para paleta de colores - Modo Oscuro */
   --color-bg-main: #0F172A;
   --color-primary: #3B82F6;
   --color-secondary: #06B6D4;
@@ -15,7 +16,7 @@
   --color-text-secondary: #94A3B8;
 }
 
-/* Modo claro (futuro) */
+/* Modo claro */
 .light {
   --color-bg-main: #F8FAFC;
   --color-primary: #3B82F6;

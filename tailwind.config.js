@@ -8,14 +8,14 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Paleta de colores específica del proyecto
-        'bg-main': '#0F172A',        // Azul oscuro elegante
-        'primary': '#3B82F6',        // Azul brillante
-        'secondary': '#06B6D4',      // Cian suave
-        'accent-correct': '#10B981',  // Verde para correcto
-        'accent-error': '#EF4444',    // Rojo para error
-        'text-main': '#F8FAFC',      // Blanco azulado
-        'text-secondary': '#94A3B8', // Gris azulado
+        // Paleta de colores específica del proyecto (usando variables CSS para modo claro/oscuro)
+        'bg-main': 'var(--color-bg-main)',
+        'primary': 'var(--color-primary)',
+        'secondary': 'var(--color-secondary)',
+        'accent-correct': 'var(--color-accent-correct)',
+        'accent-error': 'var(--color-accent-error)',
+        'text-main': 'var(--color-text-main)',
+        'text-secondary': 'var(--color-text-secondary)',
       },
       fontFamily: {
         sans: ['Inter', 'Poppins', 'system-ui', 'sans-serif'],

@@ -5,31 +5,118 @@
  * Fecha: 2025-11-02
  */
 
-import { pipeline } from '@xenova/transformers';
 import { keywordSets } from '../data/questionsData';
-import { EvaluationResult } from '../types/evaluation.types';
+import type { EvaluationResult } from '../types/evaluation.types';
+import { loadTransformersSafely } from '../utils/safeTransformers';
+
+// Variables globales para el módulo
+let pipeline: any = null;
+let env: any = null;
+let transformersInitialized = false;
+
+// Inicializar Transformers.js de forma segura
+async function initializeTransformers() {
+  if (transformersInitialized) return true;
+
+  try {
+    console.log('🔄 Intentando inicializar Transformers.js...');
+    
+    // Usar el cargador seguro que maneja errores de ONNX Runtime
+    const transformersModule = await loadTransformersSafely();
+    
+    if (!transformersModule) {
+      console.warn('⚠️ Transformers.js no disponible');
+      return false;
+    }
+    
+    pipeline = transformersModule.pipeline;
+    env = transformersModule.env;
+
+    if (!pipeline || !env) {
+      console.warn('⚠️ Transformers.js no se inicializó correctamente');
+      return false;
+    }
+
+    transformersInitialized = true;
+    console.log('✅ Transformers.js inicializado correctamente');
+    return true;
+  } catch (error: any) {
+    console.error('❌ Error inicializando Transformers.js:', error.message || error);
+    transformersInitialized = false;
+    return false;
+  }
+}
 
 // Cache para el modelo (evita recargarlo cada vez)
 let classifierCache: any = null;
 
 /**
  * Carga el modelo de IA de análisis de sentimiento
- * @returns Pipeline de clasificación de texto
+ * @returns Pipeline de clasificación de texto o null si falla
  */
 async function loadModel() {
+  // Si ya está cargado, retornarlo
   if (classifierCache) {
     return classifierCache;
   }
 
+  // Inicializar Transformers.js primero
+  const initialized = await initializeTransformers();
+  if (!initialized || !pipeline) {
+    console.warn('⚠️ Transformers.js no disponible, usando evaluación por keywords');
+    return null;
+  }
+
   try {
-    classifierCache = await pipeline(
+    console.log('🚀 Iniciando carga del modelo de IA...');
+    
+    // Esperar más tiempo para asegurar que ONNX Runtime esté completamente listo
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    
+    // Cargar el modelo cuantizado (más pequeño, ~67MB)
+    // Usar un timeout más largo para la primera carga
+    const modelPromise = pipeline(
       'text-classification',
-      'Xenova/distilbert-base-uncased-finetuned-sst-2-english'
+      'Xenova/distilbert-base-uncased-finetuned-sst-2-english',
+      {
+        quantized: true,
+        progress_callback: (progress: any) => {
+          if (progress?.status === 'downloading' && progress?.progress !== undefined) {
+            const percent = Math.round(progress.progress * 100);
+            console.log(`📥 Descargando modelo: ${percent}%`);
+          } else if (progress?.status === 'loading') {
+            console.log('⚙️ Preparando modelo...');
+          }
+        }
+      }
     );
+
+    // Añadir timeout para evitar que se cuelgue
+    classifierCache = await Promise.race([
+      modelPromise,
+      new Promise((_, reject) => 
+        setTimeout(() => reject(new Error('Timeout cargando modelo')), 60000)
+      )
+    ]);
+    
+    console.log('✅ Modelo de IA cargado exitosamente');
     return classifierCache;
-  } catch (error) {
-    console.error('Error cargando modelo de IA:', error);
-    throw new Error('No se pudo cargar el modelo de IA. Por favor, recarga la página.');
+  } catch (error: any) {
+    const errorMsg = error?.message || String(error);
+    
+    // Capturar específicamente errores de ONNX Runtime
+    if (errorMsg.includes('registerBackend') || 
+        errorMsg.includes('Cannot read properties') ||
+        errorMsg.includes('ort-web')) {
+      console.warn('⚠️ ONNX Runtime no disponible - usando evaluación por keywords');
+    } else {
+      console.error('❌ Error cargando modelo de IA:', errorMsg);
+      console.warn('⚠️ Usando evaluación por keywords como fallback');
+    }
+    
+    // Limpiar cache para permitir reintentos
+    classifierCache = null;
+    return null;
   }
 }
 
@@ -73,45 +160,106 @@ export async function evaluateResponse(
       : 0.5; // Si no hay keywords, usar valor neutral
 
     // 3. Cargar y usar el modelo de IA para análisis de sentimiento
+    let sentimentLabel = 'POSITIVE';
+    let confidence = 0.7; // Valor por defecto
+    
     const classifier = await loadModel();
-    const sentimentResult = await classifier(userAnswer);
-    const sentimentLabel = sentimentResult[0].label; // POSITIVE / NEGATIVE
-    const confidence = sentimentResult[0].score;
-
-    // 4. Calcular puntaje final ponderado
-    // 70% peso en keywords, 30% en sentimiento
-    let score = Math.round(((keywordScore * 0.7) + (confidence * 0.3)) * 5);
-    
-    // Ajustar según el sentimiento
-    if (sentimentLabel === 'NEGATIVE') {
-      score = Math.max(1, score - 1);
-    } else if (sentimentLabel === 'POSITIVE' && keywordScore > 0.5) {
-      score = Math.min(5, score + 1);
-    }
-
-    // Asegurar rango 1-5
-    score = Math.max(1, Math.min(5, score));
-
-    // 5. Generar retroalimentación textual
-    let feedback = '';
-    
-    if (score >= 4) {
-      if (matches.length > 0) {
-        feedback = `¡Excelente respuesta! Has demostrado un buen entendimiento del tema. Mencionaste correctamente conceptos clave relacionados con ${question.toLowerCase()}.`;
-      } else {
-        feedback = `Tu respuesta es buena y muestra comprensión general. Podrías mencionar más detalles técnicos específicos para mejorar aún más.`;
+    if (classifier) {
+      try {
+        const sentimentResult = await classifier(userAnswer);
+        if (sentimentResult && sentimentResult[0]) {
+          sentimentLabel = sentimentResult[0].label; // POSITIVE / NEGATIVE
+          confidence = sentimentResult[0].score;
+        }
+      } catch (modelError) {
+        console.warn('Error usando modelo de IA, usando valores por defecto:', modelError);
+        // Si falla el modelo, usar valores neutrales basados solo en keywords
+        if (keywordScore > 0.6) {
+          sentimentLabel = 'POSITIVE';
+          confidence = 0.7;
+        } else {
+          sentimentLabel = 'NEGATIVE';
+          confidence = 0.4;
+        }
       }
-    } else if (score === 3) {
-      feedback = `Tu respuesta muestra un entendimiento básico del concepto. Estás en el camino correcto, pero considera profundizar más en aspectos técnicos como ${expectedKeywords.slice(0, 2).join(', ')}.`;
-    } else if (score === 2) {
-      feedback = `Tu respuesta está incompleta o necesita más precisión técnica. Revisa conceptos fundamentales relacionados con ${expectedKeywords.slice(0, 3).join(', ')}.`;
     } else {
-      feedback = `Tu respuesta necesita más desarrollo. Te recomiendo estudiar los conceptos básicos: ${expectedKeywords.slice(0, 3).join(', ')}. Sigue practicando para mejorar.`;
+      // Modelo no disponible, usar valores basados en keywords
+      if (keywordScore > 0.6) {
+        sentimentLabel = 'POSITIVE';
+        confidence = 0.7;
+      } else {
+        sentimentLabel = 'NEGATIVE';
+        confidence = 0.4;
+      }
     }
 
-    // Ajustar feedback según sentimiento
-    if (sentimentLabel === 'NEGATIVE' && score <= 2) {
-      feedback += ' Tu respuesta parece tener un tono confuso o negativo. Intenta ser más claro y específico.';
+    // 4. Calcular puntaje final
+    // Usar principalmente keywords (80%) y considerar la longitud de la respuesta (20%)
+    // El sentimiento NO se usa directamente porque no es adecuado para respuestas técnicas
+    
+    // Calcular score basado en keywords (escala 0-5)
+    let baseScore = keywordScore * 5;
+    
+    // Ajustar según la longitud de la respuesta (respuestas más largas tienden a ser más completas)
+    const answerLength = userAnswer.trim().length;
+    const lengthBonus = Math.min(1, answerLength / 200); // Bonus hasta 1 punto si la respuesta es suficientemente larga
+    
+    // Calcular score final
+    let score = baseScore + lengthBonus;
+    
+    // Si el modelo de IA está disponible y el sentimiento es POSITIVE, dar un pequeño bonus
+    // PERO solo si ya hay keywords encontradas (para evitar falsos positivos)
+    if (classifier && sentimentLabel === 'POSITIVE' && matches.length > 0 && keywordScore > 0.3) {
+      score = Math.min(5, score + 0.5); // Bonus pequeño
+    }
+    
+    // Si el sentimiento es NEGATIVE PERO hay keywords encontradas, 
+    // puede ser una respuesta técnica correcta con tono negativo (ej: "no funciona así...")
+    // NO penalizar si hay keywords suficientes
+    if (classifier && sentimentLabel === 'NEGATIVE' && matches.length === 0 && keywordScore < 0.3) {
+      // Solo penalizar si NO hay keywords - puede ser una respuesta realmente negativa/incompleta
+      score = Math.max(1, score - 0.5);
+    }
+    
+    // Redondear y asegurar rango 1-5
+    score = Math.max(1, Math.min(5, Math.round(score)));
+    
+    // Log para debugging (solo en desarrollo)
+    if (import.meta.env.DEV) {
+      console.log('📊 Evaluación detallada:', {
+        keywordScore: keywordScore.toFixed(2),
+        matches: matches.length,
+        totalKeywords: expectedKeywords.length,
+        answerLength,
+        sentimentLabel,
+        confidence: confidence.toFixed(2),
+        finalScore: score
+      });
+    }
+
+    // 5. Generar retroalimentación textual más específica y útil
+    let feedback = '';
+    const missingKeywords = expectedKeywords.filter(kw => !userAnswerLower.includes(kw.toLowerCase()));
+    
+    if (score >= 4.5) {
+      if (matches.length > 0) {
+        feedback = `¡Excelente respuesta! 🎉 Has demostrado un entendimiento sólido del tema. Mencionaste ${matches.length} de ${expectedKeywords.length} conceptos clave: ${matches.slice(0, 3).join(', ')}${matches.length > 3 ? '...' : ''}.`;
+      } else {
+        feedback = `Tu respuesta es buena y muestra comprensión general del tema. Para llegar a excelente, considera mencionar conceptos técnicos específicos como: ${expectedKeywords.slice(0, 3).join(', ')}.`;
+      }
+    } else if (score >= 4) {
+      feedback = `¡Buena respuesta! Has cubierto varios aspectos importantes. Mencionaste ${matches.length} de ${expectedKeywords.length} conceptos clave. Para mejorar aún más, podrías profundizar en: ${missingKeywords.slice(0, 2).join(', ')}.`;
+    } else if (score >= 3) {
+      feedback = `Tu respuesta muestra un entendimiento básico. Mencionaste ${matches.length > 0 ? matches.length + ' concepto' + (matches.length > 1 ? 's' : '') + ' clave: ' + matches.slice(0, 2).join(', ') : 'algunos conceptos'}. Para mejorar, considera mencionar: ${missingKeywords.slice(0, 3).join(', ')}.`;
+    } else if (score >= 2) {
+      feedback = `Tu respuesta necesita más desarrollo técnico. Mencionaste ${matches.length} de ${expectedKeywords.length} conceptos clave esperados. Te recomiendo estudiar y mencionar conceptos como: ${expectedKeywords.slice(0, 4).join(', ')}.`;
+    } else {
+      feedback = `Tu respuesta está incompleta. Solo mencionaste ${matches.length} de ${expectedKeywords.length} conceptos clave esperados. Estudia los fundamentos: ${expectedKeywords.slice(0, 4).join(', ')}. Sigue practicando.`;
+    }
+    
+    // Agregar información adicional si la respuesta es muy corta
+    if (answerLength < 50 && score < 3) {
+      feedback += ` Tu respuesta es muy breve (${answerLength} caracteres). Intenta explicar con más detalle los conceptos.`;
     }
 
     return {
@@ -144,13 +292,27 @@ export async function evaluateResponse(
 /**
  * Pre-carga el modelo de IA para mejorar la experiencia del usuario
  * Útil llamar esto cuando la app inicia o cuando el usuario navega a Practice
+ * 
+ * @returns true si el modelo se cargó exitosamente, false en caso contrario
  */
-export async function preloadModel(): Promise<void> {
+export async function preloadModel(): Promise<boolean> {
   try {
-    await loadModel();
-    console.log('Modelo de IA pre-cargado exitosamente');
+    const model = await loadModel();
+    if (model) {
+      console.log('Modelo de IA pre-cargado exitosamente');
+      return true;
+    }
+    return false;
   } catch (error) {
-    console.warn('No se pudo pre-cargar el modelo:', error);
+    console.warn('No se pudo pre-cargar el modelo (usando evaluación por keywords):', error);
+    return false;
   }
+}
+
+/**
+ * Verifica si el modelo está cargado
+ */
+export function isModelLoaded(): boolean {
+  return classifierCache !== null;
 }
 

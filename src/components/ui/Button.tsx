@@ -6,16 +6,16 @@
  */
 
 import { motion } from 'framer-motion';
-import { LucideIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 interface ButtonProps {
-  children: React.ReactNode;
+  children: ReactNode;
   onClick?: () => void;
   variant?: 'primary' | 'secondary' | 'outline' | 'danger';
   size?: 'sm' | 'md' | 'lg';
   disabled?: boolean;
   fullWidth?: boolean;
-  icon?: LucideIcon;
+  icon?: React.ComponentType<{ size?: number; className?: string }>;
   type?: 'button' | 'submit' | 'reset';
   className?: string;
 }

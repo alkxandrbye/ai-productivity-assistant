@@ -5,7 +5,7 @@
  * Fecha: 2025-11-02
  */
 
-import { Question } from '../types/question.types';
+import type { Question } from '../types/question.types';
 
 /**
  * Conjunto de palabras clave esperadas por pregunta

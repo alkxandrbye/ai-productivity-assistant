@@ -5,8 +5,7 @@
  * Fecha: 2025-11-02
  */
 
-import { SavedEvaluation } from './evaluation.types';
-import { UserHistory } from './user.types';
+import type { SavedEvaluation } from './evaluation.types';
 
 /**
  * Respuesta genérica de API
